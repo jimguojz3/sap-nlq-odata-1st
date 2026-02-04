@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAP NLQ 智能助理</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Outfit:wght@300;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #0f172a;
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 600px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: #94a3b8;
+            margin-bottom: 2rem;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 20px;
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2);
+        }
+
+        button {
+            background: var(--primary);
+            border: none;
+            border-radius: 12px;
+            padding: 0 24px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        #result {
+            display: none;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            animation: slideUp 0.4s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .summary {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 16px;
+            color: #e2e8f0;
+        }
+
+        pre {
+            font-family: 'Consolas', monospace;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            overflow-x: auto;
+            margin: 0;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .dots {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary);
+            animation: bounce 0.6s infinite alternate;
+        }
+        @keyframes bounce { to { transform: translateY(-8px); opacity: 0.3; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SAP助理</h1>
+        <p class="subtitle">输入自然语言，自动为您查询并总结 SAP 数据</p>
+
+        <div class="input-group">
+            <input type="text" id="query" placeholder="如：查询物料 2144 的库存情况" value="查询物料 2144 的库存情况">
+            <button onclick="runQuery()">发送</button>
+        </div>
+
+        <div class="loader" id="loader">
+            <div class="dots"></div>
+            <div class="dots" style="animation-delay: 0.2s"></div>
+            <div class="dots" style="animation-delay: 0.4s"></div>
+        </div>
+
+        <div id="result">
+            <div class="summary" id="summary-text"></div>
+            <details>
+                <summary style="cursor: pointer; color: var(--primary); font-size: 0.8rem; margin-bottom: 8px;">查看 SAP 原始数据</summary>
+                <pre id="raw-json"></pre>
+            </details>
+        </div>
+    </div>
+
+    <script>
+        async function runQuery() {
+            const query = document.getElementById('query').value;
+            const loader = document.getElementById('loader');
+            const resultDiv = document.getElementById('result');
+            const summaryText = document.getElementById('summary-text');
+            const rawJson = document.getElementById('raw-json');
+
+            if (!query) return;
+
+            loader.style.display = 'block';
+            resultDiv.style.display = 'none';
+
+            try {
+                // Step 1: Query
+                const qr = await fetch('http://localhost:3000/api/query', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ query })
+                });
+                const qdata = await qr.json();
+                
+                if (!qdata.sessionId) throw new Error('会话开启失败');
+
+                // Step 2: Execute
+                const er = await fetch('http://localhost:3000/api/query/execute', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-session-id': qdata.sessionId
+                    },
+                    body: JSON.stringify({ serviceId: 'API_MATERIAL_STOCK_SRV' })
+                });
+                const edata = await er.json();
+
+                summaryText.innerText = edata.summary || '查询成功，但未生成摘要。';
+                rawJson.innerText = JSON.stringify(edata.results, null, 2);
+                resultDiv.style.display = 'block';
+            } catch (err) {
+                alert('查询出错: ' + err.message);
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "sap": {
+    "baseUrl": "${SAP_BASE_URL}",
+    "port": "${SAP_PORT}",
+    "odataCatalogPath": "/sap/opu/odata/iwfnd/catalogservice",
+    "credentials": {
+      "username": "${SAP_USERNAME}",
+      "password": "${SAP_PASSWORD}"
+    },
+    "ssl": {
+      "rejectUnauthorized": false
+    },
+    "timeout": 30000
+  },
+  "llm": {
+    "baseUrl": "${LLM_BASE_URL}",
+    "model": "${LLM_MODEL}",
+    "maxTokens": 4096
+  },
+  "cache": {
+    "services": {
+      "enabled": true,
+      "ttl": 3600000
+    }
+  }
+}
